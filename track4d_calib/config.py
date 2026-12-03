@@ -12,6 +12,7 @@ from ._engine.runtime.scripts.spsg_settings import resolve_spsg_settings, spsg_a
 
 REQUIRED = {"scene", "static_views", "dynamic_views", "resolution", "center_radius"}
 OPTIONAL = {
+    "pnp_selection", "refinement_passes",
     "track_validation",
     "center_motion",
     "spsg",
@@ -40,6 +41,7 @@ OPTIONAL = {
 
 LEVELS = ("fast", "balanced", "quality")
 LEVEL_SETTINGS = {
+    "pnp_selection", "refinement_passes",
     "center_radius", "center_motion",
     "temporal_anchor_count", "temporal_anchor_spacing", "static_support_count", "pnp_max_points",
     "anchor_minimum_coverage", "nonanchor_static_supports",
@@ -103,6 +105,24 @@ def validate_config(config: dict) -> dict:
             f"unknown configuration fields: {sorted(config.keys() - REQUIRED - OPTIONAL)}"
         )
     config = dict(config)
+    frames = config.get("frames", 30)
+    if type(frames) is not int or frames < 2:
+        raise ValueError("frames must be an integer of at least 2")
+    config["frames"] = frames
+    selection = config.setdefault("pnp_selection", "ranked")
+    if selection not in ("ranked", "coverage"):
+        raise ValueError("pnp_selection must be ranked or coverage")
+    default_passes = 3 if config.get("level") == "quality" else 1
+    if config.get("track_validation", {}) is None:
+        default_passes = 0
+    passes = config.setdefault("refinement_passes", default_passes)
+    if type(passes) is not int or passes < 0:
+        raise ValueError("refinement_passes must be a nonnegative integer")
+    if frames < 15:
+        config["refinement_passes"] = 0
+    if config["refinement_passes"] or selection == "coverage":
+        if config.setdefault("track_validation", {}) is None:
+            raise ValueError("Track refinement and coverage selection require reserved validation tracks")
     if "track_validation" in config and config["track_validation"] is not None:
         partition = config["track_validation"]
         if not isinstance(partition, dict) or partition.keys() - {"exclusion_radius_px"}:
@@ -177,10 +197,6 @@ def validate_config(config: dict) -> dict:
         else:
             raise ValueError("center_motion.model must be rgb_window")
         config["center_motion"] = motion
-    frames = config.get("frames", 30)
-    if type(frames) is not int or frames < 2:
-        raise ValueError("frames must be an integer of at least 2")
-    config["frames"] = frames
     if (config.get("center_motion") or {}).get("model") == "rgb_window" and frames < 4:
         raise ValueError("Window motion refinement needs at least four frames")
     for key, default, minimum, maximum in (

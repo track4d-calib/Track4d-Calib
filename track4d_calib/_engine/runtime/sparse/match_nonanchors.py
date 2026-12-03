@@ -36,6 +36,7 @@ def improves(candidate, base):
 
 
 def main():
+    from static_triangulation import triangulate_queries
     from motion_constraints import solve_constrained_pose
     root = Path(sys.argv[1])
     crop_mode = "--anchor-crop" in sys.argv[2:]
@@ -50,7 +51,7 @@ def main():
     component = root / "code/runtime/components/track_closure"
     sys.path.insert(0, str(component / "geometry"))
     from track4d_calib.cameras import CameraLoader, save_cameras
-    from track4d_calib.same_time_multiview_pnp import SameTimePnPConfig, _triangulate_robust
+    from track4d_calib.same_time_multiview_pnp import SameTimePnPConfig
     from track4d_calib.track_crossview_verify import stable_point_id_validation_groups
     from track4d_calib.track_pnp_repair import solve_focus_track_pnp
     import torch
@@ -156,37 +157,32 @@ def main():
                     counts[list(mapping)] += 1
                 allowed = exclude_reserved_queries(root, frame, target, queries)
                 shared = np.flatnonzero((counts >= 2) & allowed)
-                roles = []
-                saved = {}
+                selected = np.zeros(len(queries), dtype=bool)
                 for role, limit in enumerate(protocol["maximum_points_per_role"]):
                     ids = shared[folds[shared] == role]
                     if len(ids) > limit:
                         ids = ids[np.linspace(0, len(ids) - 1, limit).astype(int)]
-                    xyz, uv, accepted_ids = [], [], []
-                    for point_id in ids:
-                        observations = [
-                            (view, statics[view], mapping[point_id])
-                            for view, mapping in matches.items() if point_id in mapping
-                        ]
-                        result = _triangulate_robust(observations=observations, config=triangulation)
-                        if result["success"]:
-                            xyz.append(result["point"])
-                            uv.append(queries[point_id])
-                            accepted_ids.append(point_id)
-                    xyz = np.asarray(xyz, dtype=float).reshape(-1, 3)
-                    uv = np.asarray(uv, dtype=float).reshape(-1, 2)
+                    selected[ids] = True
+                ids, points = triangulate_queries(
+                    [statics[view] for view in matches], list(matches.values()), selected, triangulation
+                )
+                roles = []
+                saved = {}
+                for role in range(len(protocol["maximum_points_per_role"])):
+                    mask = folds[ids] == role
+                    accepted_ids = ids[mask]
+                    xyz, uv = points[mask], queries[accepted_ids].astype(float)
                     roles.append((xyz, uv))
                     saved[f"xyz_{role}"] = xyz
                     saved[f"uv_{role}"] = uv
-                    saved[f"ids_{role}"] = np.asarray(accepted_ids, dtype=int)
-                np.savez_compressed(evidence / f"f{frame:06d}_v{target}.npz", **saved)
+                    saved[f"ids_{role}"] = accepted_ids
                 if crop_mode and len(roles[0][0]):
                     repaired, admission = geometry_admitted_points(
                         saved["ids_0"], roles[0][0], matches, augmented, statics,
-                        triangulate=lambda obs: _triangulate_robust(observations=obs, config=triangulation),
+                        config=triangulation,
                     )
                     saved["crop_xyz"] = repaired
-                    np.savez_compressed(evidence / f"f{frame:06d}_v{target}.npz", **saved)
+                np.savez_compressed(evidence / f"f{frame:06d}_v{target}.npz", **saved)
                 before = [evaluate(cameras[target], *role) for role in roles[1:]]
                 row = {"frame": frame, "view": target, "before": before,
                        "role_counts": [len(xyz) for xyz, _ in roles], "committed": False}

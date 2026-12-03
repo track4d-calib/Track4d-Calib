@@ -106,7 +106,8 @@ def _publish_poses(output: Path, calibration: Path, frames: int) -> tuple[dict, 
             if (after["inliers"] < max(12, before["inliers"])
                     or after["median_px"] >= before["median_px"] - 1e-6):
                 raise RuntimeError("repair update failed independent verification")
-    pose = calibration / "poses"
+    repaired = any(stage["stage"] == "track_repair" for stage in result["stages"])
+    pose = calibration / ("refined_poses" if repaired else "poses")
     for frame in range(frames):
         path = pose / f"f{frame:06d}/cameras_pred/extri.yml"
         cameras = cv2.FileStorage(str(path), cv2.FILE_STORAGE_READ)

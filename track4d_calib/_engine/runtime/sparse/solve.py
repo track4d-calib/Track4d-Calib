@@ -17,17 +17,42 @@ expected = frame_count * len(config["dynamic_views"])
 started = time.perf_counter()
 
 
-def run(i):
+def run_shard(frames, label, anchors=None):
+    folder = root / "pnp" / label
     command = base_command.copy()
-    command[command.index("--frames") + 1] = " ".join(map(str, range(i, frame_count, worker_count)))
-    command[command.index("--output-root") + 1] = str(root / f"pnp/shard_{i}")
-    with (root / f"pnp_{i}.log").open("w") as log:
+    command[command.index("--frames") + 1] = " ".join(map(str, frames))
+    command[command.index("--output-root") + 1] = str(folder)
+    if anchors is not None:
+        command.extend(["--coverage-anchors", str(anchors)])
+    with (root / f"pnp_{label.removeprefix('shard_')}.log").open("w") as log:
         subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-    return json.loads((root / f"pnp/shard_{i}/predictions_pre_gt.json").read_text())
+    return json.loads((folder / "predictions_pre_gt.json").read_text())
 
 
-with ThreadPoolExecutor(max_workers=worker_count) as p:
-    parts = list(p.map(run, range(worker_count)))
+def solve_frames(pool, frames, suffix="", anchors=None):
+    groups = [frames[i::worker_count] for i in range(worker_count)]
+    futures = [pool.submit(run_shard, group, f"shard_{i}{suffix}", anchors)
+               for i, group in enumerate(groups) if group]
+    return [future.result() for future in futures]
+
+
+with ThreadPoolExecutor(max_workers=worker_count) as pool:
+    frames = list(range(frame_count))
+    if config.get("pnp_selection") == "coverage":
+        anchors = sorted(json.loads((root / "anchor_tracks/PROTOCOL.json").read_text())["anchors"])
+        parts = solve_frames(pool, anchors, "_anchors")
+        paths = {}
+        for part in parts:
+            for row in part["rows"]:
+                if row["solver"]["success"]:
+                    frame = row["frame"]
+                    folder = Path(part["pose_root"]) / f"f{frame:06d}/cameras_pred"
+                    paths.setdefault(row["view"], {})[frame] = str(folder)
+        index = root / "pnp/coverage_anchors.json"
+        index.write_text(json.dumps({"resolution": config["resolution"], "poses": paths}))
+        parts.extend(solve_frames(pool, sorted(set(frames) - set(anchors)), anchors=index))
+    else:
+        parts = solve_frames(pool, frames)
 rows = sorted(
     [row for p in parts for row in p["rows"]], key=lambda x: (x["frame"], x["view"])
 )

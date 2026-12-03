@@ -227,6 +227,10 @@ def main():
             run("center_motion", [python, str(method / "refine_rgb_motion.py"), "--calibration", str(root)])
             (root / "poses").rename(root / "pre_motion_poses")
             (root / "motion_poses").rename(root / "poses")
+        if config.get("refinement_passes", 0) and frame_count >= 15 and protocol["anchor_count"] >= 2:
+            refined = root / "refined_poses"
+            run("track_repair", [python, "-m", "extended_plugins.track_repair", str(root), str(poses), str(refined)])
+            poses = refined
     result = {
         "status": "complete_initial_calibration_pending_independent_quality_evaluation"
         if complete

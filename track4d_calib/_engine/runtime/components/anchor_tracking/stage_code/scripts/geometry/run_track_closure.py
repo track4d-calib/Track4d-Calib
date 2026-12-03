@@ -86,6 +86,7 @@ def build_node_observations(
     max_points: int = 0,
     allowed_point_range: tuple[int, int] | None = None,
     excluded_point_ranges: Sequence[tuple[int, int]] | None = None,
+    coverage=None,
     balanced_point_ranges: Sequence[tuple[int, int]] | None = None,
 ) -> tuple[dict[int, dict[str, np.ndarray]], dict[int, np.ndarray], dict[str, Any]]:
     track_array = np.asarray(tracks)
@@ -197,6 +198,9 @@ def build_node_observations(
             f"{start}:{stop}": int(offsets[index])
             for index, (start, stop) in enumerate(ranges)
         }
+    elif coverage is not None and max_points > 0:
+        from extended_plugins.pnp_selection import select_points
+        candidates = select_points(candidates, *coverage, max_points)
     elif int(max_points) > 0:
         candidates = candidates[: int(max_points)]
     support_output = {point_id: support for _score, point_id, support, _target in candidates}
@@ -415,6 +419,7 @@ def main() -> int:
     parser.add_argument("--frames", default="")
     parser.add_argument("--nodes-json", type=Path,
                         help="Optional exact same-run repair node list; otherwise solve the full grid.")
+    parser.add_argument("--coverage-anchors", type=Path)
     parser.add_argument("--sealed-reference", type=Path)
     parser.add_argument("--min-support-views", type=int, default=2)
     parser.add_argument("--max-points", type=int, default=1200)
@@ -537,6 +542,14 @@ def main() -> int:
         rng_seed=int(args.seed),
     )
 
+    anchor_cameras = {}
+    if args.coverage_anchors:
+        from extended_plugins.pnp_selection import track_geometry
+        anchors = json.loads(args.coverage_anchors.read_text())
+        for view, paths in anchors["poses"].items():
+            anchor_cameras[view] = {int(frame): CameraLoader(Path(folder)).load_camera(view)
+                                    for frame, folder in paths.items()}
+
     prediction_rows: list[dict[str, Any]] = []
     pose_root = output / "pose_track_same_time_pnp"
     for frame in frames:
@@ -544,7 +557,14 @@ def main() -> int:
         frame_local = int(frame - int(bundle["meta"]["start_frame"]))
         allowed_point_range, selected_seed_frame = temporal_selection_by_frame[frame]
         frame_cameras: dict[str, CameraParams] = dict(support_cameras)
+        if anchor_cameras:
+            geometry = track_geometry(bundle, frame_local, support_cameras, target_views, config.support_reprojection_error_px)
         for view in nodes_by_frame[frame]:
+            coverage = None
+            if view in anchor_cameras:
+                poses = anchor_cameras[view]
+                nearest = min(poses, key=lambda a: (abs(a - frame), a))
+                coverage = (geometry, poses[nearest], anchors["resolution"])
             support_observations, target_observations, observation_diag = build_node_observations(
                 tracks=bundle["tracks"],
                 visibility=bundle["visibility"],
@@ -556,6 +576,7 @@ def main() -> int:
                 min_support_views=int(args.min_support_views),
                 max_points=int(args.max_points),
                 allowed_point_range=allowed_point_range,
+                coverage=coverage,
                 balanced_point_ranges=(
                     [tuple(row["point_range"]) for row in temporal_point_ranges]
                     if track_source_mode == "shared_temporal_bundle"

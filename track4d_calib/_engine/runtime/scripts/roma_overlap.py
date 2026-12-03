@@ -71,11 +71,14 @@ def augment_queries(*, matcher, model, first, source_image, target_image,
     return result
 
 
-def geometry_admitted_points(ids, xyz, first, augmented, cameras, *, triangulate):
+def geometry_admitted_points(ids, xyz, first, augmented, cameras, *, config):
     """Add observations consistent with independent original support geometry."""
     import cv2
 
+    from static_triangulation import triangulate_queries
+
     filtered = {view: dict(points) for view, points in first.items()}
+    changed = set()
     offered = accepted = 0
     for view, camera in cameras.items():
         if view not in augmented:
@@ -91,16 +94,17 @@ def geometry_admitted_points(ids, xyz, first, augmented, cameras, *, triangulate
                 if depth[index] > 0 and np.linalg.norm(projected[index, 0] - pixel) <= 2.5:
                     filtered[view][point_id] = pixel
                     accepted += 1
-    points = []
+                    changed.add(point_id)
+    points = xyz.copy()
     fallback = 0
-    for point_id, original in zip(ids, xyz):
-        observations = [
-            (view, cameras[view], mapping[point_id])
-            for view, mapping in filtered.items() if point_id in mapping
-        ]
-        result = triangulate(observations)
-        points.append(result["point"] if result["success"] else original)
-        fallback += not result["success"]
-    return np.asarray(points, dtype=float).reshape(-1, 3), {
-        "offered": offered, "accepted": accepted, "triangulation_fallback": fallback,
-    }
+    if changed:
+        changed_rows = np.array([i for i, point_id in enumerate(ids) if point_id in changed], dtype=int)
+        mappings = [{i: bank[ids[i]] for i in changed_rows if ids[i] in bank} for bank in filtered.values()]
+        allowed = np.zeros(len(ids), dtype=bool)
+        allowed[changed_rows] = True
+        rows, updates = triangulate_queries(
+            [cameras[view] for view in filtered], mappings, allowed, config
+        )
+        points[rows] = updates
+        fallback = len(changed) - len(rows)
+    return points, {"offered": offered, "accepted": accepted, "triangulation_fallback": fallback}

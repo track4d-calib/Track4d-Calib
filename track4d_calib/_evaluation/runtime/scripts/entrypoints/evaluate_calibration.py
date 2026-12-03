@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import os
 from pathlib import Path
 import subprocess
@@ -72,31 +73,42 @@ def main() -> int:
         # Reference cameras are evaluation inputs only, after the pose seal.
         sys.path.insert(0, str(args.project_root.resolve()))
         import numpy as np
-        from track4d_calib.cameras import CameraIntrinsicsLoader, CameraLoader, CameraParams, save_cameras
+        from track4d_calib.cameras import CameraIntrinsicsLoader, CameraLoader, save_cameras
 
         dataset = args.canonical_scene.resolve() / "dataset"
-        canonical_static = dataset / "public" / protocol["scene"] / "cameras/static"
-        references = CameraLoader(canonical_static).load_cameras(statics)
         heldout = dataset / "private/evaluation" / protocol["scene"] / "heldout"
-        intrinsics = CameraIntrinsicsLoader(heldout / "cameras").load_camera_templates(tests)
-        gt_file = dataset / "private/gt_long_poses.npz"
         test_root = root / "evaluation_only_cameras"
-        with np.load(gt_file, allow_pickle=False) as data:
-            views = [str(view) for view in data["long_views"].tolist()]
+        poses = heldout / "poses"
+        archive = dataset / "private/gt_long_poses.npz"
+        if poses.is_dir() and archive.exists():
+            raise ValueError("Provide either per-frame or fixed-world reference cameras")
+        if poses.is_dir():
+            files = []
             for local, frame in enumerate(frames):
-                cameras = dict(references)
-                for view in tests:
-                    i, template = views.index(view), intrinsics[view]
-                    cameras[view] = CameraParams(
-                        view_id=view, K=template.K.copy(), D=template.D.copy(),
-                        R=data["R"][frame, i].copy(), T=data["T"][frame, i].copy(),
-                        H=template.H, W=template.W,
-                    )
+                source = poses / f"f{frame:06d}/cameras_pred"
+                cameras = CameraLoader(source).load_cameras(statics + tests)
                 save_cameras(test_root / f"f{local:06d}/cameras_pred", cameras)
-        evaluation_inputs = {str(p): record(p) for p in (
-            gt_file, canonical_static / "intri.yml", canonical_static / "extri.yml",
-            heldout / "cameras/intri.yml",
-        )}
+                files.extend((source / "intri.yml", source / "extri.yml"))
+        else:
+            static = dataset / "public" / protocol["scene"] / "cameras/static"
+            references = CameraLoader(static).load_cameras(statics)
+            intrinsics = CameraIntrinsicsLoader(heldout / "cameras").load_camera_templates(tests)
+            with np.load(archive, allow_pickle=False) as data:
+                views = [str(view) for view in data["long_views"].tolist()]
+                rotations, translations = data["R"], data["T"]
+                if len(set(views)) != len(views) or not set(tests) <= set(views):
+                    raise ValueError("Invalid reference camera roster")
+                if (rotations.ndim != 4 or rotations.shape[1:] != (len(views), 3, 3)
+                        or translations.shape != rotations.shape[:2] + (3,) or max(frames) >= len(rotations)):
+                    raise ValueError("Reference poses must cover the requested views and frames")
+                for local, frame in enumerate(frames):
+                    cameras = dict(references)
+                    for view, template in intrinsics.items():
+                        index = views.index(view)
+                        cameras[view] = replace(template, R=rotations[frame, index], T=translations[frame, index])
+                    save_cameras(test_root / f"f{local:06d}/cameras_pred", cameras)
+            files = [archive, static / "intri.yml", static / "extri.yml", heldout / "cameras/intri.yml"]
+        evaluation_inputs = {str(path): record(path) for path in files}
 
     probe = Path(__file__).resolve().parents[1] / "run_evaluation.py"
     command = [

@@ -58,7 +58,10 @@ def better(candidate, base):
 
 def work(f):
     cv2.setNumThreads(1)
-    cache_path = root / f"pnp/shard_{f % worker_count}/triangulation_cache.json.gz"
+    shard = root / f"pnp/shard_{f % worker_count}"
+    if config.get("pnp_selection") == "coverage":
+        shard = (root / f"initial_poses/f{f:06d}").resolve().parents[1]
+    cache_path = shard / "triangulation_cache.json.gz"
     triangulate = memo.load_cache(cache_path, _triangulate_robust)
     path = fitting_track_root(root) / f"f{f:06d}"
     views = (path / "views.txt").read_text().split()

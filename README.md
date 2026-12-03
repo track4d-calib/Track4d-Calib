@@ -1,14 +1,13 @@
 # Track4D-Calib
 
+[Project page](https://track4d-calib.github.io/Track4d-Calib/)
+
 Track4D-Calib is a fast calibration method for synchronized camera arrays containing
 static and moving cameras. It combines sparse cross-view matching with temporal
 tracking to estimate dynamic-camera poses in a shared coordinate system.
 
 **Track-driven geometric closure** connects registration, local refinement and
 independent geometric verification. All datasets use the same calibration pipeline.
-
-[Project page](https://track4d-calib.github.io/Track4d-Calib/).
-Further documentation, examples and related materials are expected by November 30, 2026.
 
 ## Datasets
 
