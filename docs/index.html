@@ -72,7 +72,7 @@
       <article class="step" data-step="0">
         <p class="tag">Problem 1 · Capture</p>
         <h3>A fixed wide-angle array sees the whole stage</h3>
-        <p>Too few pixels on the performer. A face covers only a small part of each image, so close-ups are soft.</p>
+        <p>Too few pixels on the performer.</p>
         <div class="pair">
           <figure><img loading="lazy" src="media/render-captured.webp" width="720" height="720" alt="Held-out telephoto view, captured"><figcaption>Held-out telephoto view · captured</figcaption></figure>
           <figure><img loading="lazy" src="media/render-wide.webp" width="720" height="720" alt="The same view rendered from the wide cameras alone"><figcaption>Same view · rendered from the wide cameras alone</figcaption></figure>
@@ -81,7 +81,7 @@
       <article class="step" data-step="1">
         <p class="tag">First attempt · Fixed telephoto</p>
         <h3>A fixed telephoto camera cannot follow her</h3>
-        <p>Detail, but only inside a small volume. Sharp but narrow: once she moves, part of her leaves the frame.</p>
+        <p>Detail, but only inside a small volume.</p>
       </article>
       <article class="step" data-step="2">
         <p class="tag tl">Solution 1 · Capture</p>
@@ -96,7 +96,6 @@
       <div>
         <p class="eyebrow">Held-out telephoto views</p>
         <h3 class="h3big">Telephoto input sharpens held-out views</h3>
-        <p class="lede">Same held-out view, same 4DGS: wide cameras alone, then with telephoto views.</p>
         <div class="seg" role="group" aria-label="Choose an example" id="detail-pick">
           <button type="button" aria-pressed="true" data-n="1" data-label="Held-out view 1 · Frame a">Held-out view 1 · a</button>
           <button type="button" aria-pressed="false" data-n="2" data-label="Held-out view 2 · Frame b">Held-out view 2 · b</button>
@@ -118,7 +117,6 @@
     <div class="callout">
       <p class="tag tl">Problem 2 · Calibration</p>
       <p class="big">Every telephoto frame needs its own pose.</p>
-      <p>Reconstruction needs the pose at every frame.</p>
     </div>
   </div>
 </section>
@@ -132,10 +130,10 @@
       <div class="bl-text">
         <p class="tag">Baseline 1 · First-frame map + PnP</p>
         <h3>Direct registration gives jittery poses</h3>
-        <p>Map the first frame, then register each later frame on its own. The performer has moved: few landmarks still hold, and the pose jumps.</p>
+        <p>Map the first frame, then register each later frame on its own.</p>
         <div class="stats">
           <div class="stat"><b class="am">398 <small>/ 660</small></b><span>poses registered</span></div>
-          <div class="stat"><b class="am">4.52°</b><span>median frame-to-frame rotation of the estimate</span><em>Reference camera motion · 0.007°</em></div>
+          <div class="stat"><b class="am">4.52°</b><span>median frame-to-frame rotation</span><em>Reference camera motion · 0.007°</em></div>
         </div>
       </div>
       <figure class="bl-media">
@@ -144,7 +142,7 @@
           <video class="lazy" muted loop playsinline preload="none" data-poster="media/direct-vs-ours.webp" data-src="media/direct-vs-ours.mp4" width="1200" height="400" aria-label="Held-out render with direct registration, with Track4D-Calib, and the held-out reference"></video>
           <div class="labels3"><span>Direct registration</span><span class="mt">Track4D-Calib · Refined</span><span>Held-out reference</span></div>
         </div>
-        <figcaption><span>Compare the arm and silhouette in the same held-out frame.</span><span class="psnr">Mean PSNR · two views <b class="am">20.36</b> → <b class="mt">31.51</b> dB</span></figcaption>
+        <figcaption><span class="psnr">Mean PSNR · two views <b class="am">20.36</b> → <b class="mt">31.51</b> dB</span></figcaption>
       </figure>
     </div>
 
@@ -152,7 +150,7 @@
       <div class="bl-text">
         <p class="tag">Baseline 2 · Same-frame registration</p>
         <h3>Matching every frame works, at a cost</h3>
-        <p>Match all views again at every frame, then solve PnP. Neighbouring frames repeat almost the same matching.</p>
+        <p>Match all views again at every frame, then solve PnP.</p>
         <div class="stats two">
           <div class="stat ok"><p class="mini">It works</p><b class="mt">2,640 <small>/ 2,640</small></b><span>telephoto poses registered</span></div>
           <div class="stat ok"><p class="mini">&nbsp;</p><b class="mt">0.47°</b><span>median orientation error</span></div>
@@ -166,7 +164,7 @@
           <svg class="mg-lines" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="mg-row" data-row="tele"></div>
         </div>
-        <figcaption><span><span class="k fx"></span>Fixed views <span class="k tl"></span>Telephoto views</span><span>Exhaustive or semi-exhaustive matching across views, repeated at every frame.</span></figcaption>
+        <figcaption><span><span class="k fx"></span>Fixed views <span class="k tl"></span>Telephoto views</span></figcaption>
       </figure>
     </div>
   </div>
@@ -202,7 +200,6 @@
           <li><b>Fixed cameras place the point.</b></li>
           <li>PnP on the re-triangulated points gives the pose of each frame.</li>
         </ul>
-        <p class="note">Green: each point’s 3D path since the last anchor.</p>
       </div>
       <figure class="m-media">
         <video class="lazy" muted loop playsinline preload="none" data-poster="media/solve.webp" data-src="media/solve.mp4" width="960" height="540" aria-label="Animation: tracked points triangulated from two fixed views; the telephoto pose follows by PnP"></video>
@@ -214,9 +211,9 @@
         <p class="tag"><b>3</b> Refine jointly</p>
         <h3>From per-frame poses to one consistent rig</h3>
         <ol class="stages" id="stages">
-          <li data-a="0" data-b="10.5"><b>Per-frame PnP</b><span>Each frame was solved alone. Centres scatter and the aim jitters, although each camera only pans.</span></li>
-          <li data-a="10.5" data-b="19"><b>Single-camera fit</b><span>Tracks tie the frames of one camera together: one optical centre, one rotation per frame.</span><em>Rotation error <b class="mt">0.92° → 0.40°</b> (22 cameras, 300 frames)</em></li>
-          <li data-a="19" data-b="28"><b>Joint fit</b><span>All frames of each camera are refined together and checked on held-out tracks.</span><em>Frame-to-frame rotation jitter <b class="mt">0.233° → 0.009°</b> (95th percentile, 22 cameras)</em></li>
+          <li data-a="0" data-b="10.5"><b>Per-frame PnP</b><span>Each frame is solved alone.</span></li>
+          <li data-a="10.5" data-b="19"><b>Single-camera fit</b><span>One optical centre, one rotation per frame.</span><em>Rotation error <b class="mt">0.92° → 0.40°</b> (22 cameras, 300 frames)</em></li>
+          <li data-a="19" data-b="28"><b>Joint fit</b><span>All frames of each camera are refined together.</span><em>Frame-to-frame rotation jitter <b class="mt">0.233° → 0.009°</b> (95th percentile)</em></li>
         </ol>
       </div>
       <figure class="m-media">
@@ -238,7 +235,7 @@
         <p class="tag">Same scene · all 22 cameras over 300 frames</p>
         <p class="ev-head">The recovered pan matches the reference</p>
         <div class="stats two">
-          <div class="stat"><b class="mt">0.68 px</b><span>median pointing error, measured from the first frame</span></div>
+          <div class="stat"><b class="mt">0.68 px</b><span>median pointing error</span></div>
           <div class="stat"><b class="mt">2.20 px</b><span>95th percentile</span></div>
         </div>
       </div>
@@ -250,7 +247,7 @@
   <div class="wrap">
     <p class="eyebrow">Results · Dyn-Calib benchmark</p>
     <h2 class="huge"><span class="grad">4.2–9.6×</span> faster calibration</h2>
-    <p class="lede">Held-out PSNR also improves on all three datasets · 17 sequences. Each cell: COLMAP-SPSG → Track4D-Calib.</p>
+    <p class="lede">Held-out PSNR also improves on all three datasets. Each cell: COLMAP-SPSG → Track4D-Calib.</p>
 
     <div class="seg" role="group" aria-label="Table view" id="table-pick">
       <button type="button" aria-pressed="true" data-t="a">PSNR and time</button>
@@ -294,7 +291,7 @@
       <figure class="held-fig" data-h="dna" hidden>
         <div class="vid dna"><video class="lazy" muted loop playsinline preload="none" data-poster="media/held-dna.webp" data-src="media/held-dna.mp4" width="1280" height="640" aria-label="Dyn-DNA, four held-out telephoto views: 4DGS render above, reference below"></video>
           <div class="rowlabels"><span class="mt">4DGS render</span><span>Reference</span></div></div>
-        <figcaption>Dyn-DNA · Four held-out telephoto views (top: 4DGS render, bottom: reference)</figcaption>
+        <figcaption>Dyn-DNA · Four held-out telephoto views</figcaption>
       </figure>
     </div>
   </div>
@@ -362,38 +359,16 @@
       <div class="pr-head">
         <p class="eyebrow">Evaluation protocol</p>
         <h3 class="h3big">Calibration is judged by fixed-pose 4DGS</h3>
-        <p class="lede">Right poses should reproduce views the reconstruction has never seen.</p>
       </div>
       <ol class="pr-steps">
         <li><b>Held-out views</b><span>Never used to train 4DGS.</span></li>
         <li><b>Train with poses frozen</b><span>No pose refinement inside 4DGS.</span></li>
-        <li><b>Render the unseen views</b><span>One alignment from the fixed cameras, never per test view.</span></li>
-        <li><b>Score</b><span>PSNR · SSIM · LPIPS, plus rotation and centre error where reference poses exist.</span></li>
+        <li><b>Render the unseen views</b></li>
+        <li><b>Score</b><span>PSNR · SSIM · LPIPS · pose error</span></li>
       </ol>
-      <p class="pr-foot">Baselines: COLMAP-SIFT · GLOMAP-SIFT · COLMAP-SPSG. Paired runs share everything except the poses.</p>
+      <p class="pr-foot">Baselines: COLMAP-SIFT · GLOMAP-SIFT · COLMAP-SPSG.</p>
     </div>
 
-  </div>
-</section>
-
-<section class="band" id="future">
-  <div class="wrap">
-    <p class="eyebrow">Discussion</p>
-    <h2>Future work</h2>
-    <div class="future">
-      <article>
-        <svg viewBox="0 0 160 90" aria-hidden="true"><path class="am-s" d="M18 45 L110 14 L110 76 Z"/><rect class="am-f" x="10" y="39" width="12" height="12" rx="1"/><path class="mt-s dash" d="M24 74 C 50 60, 70 86, 100 70 S 140 60, 150 66"/><text x="30" y="88">f(t)</text></svg>
-        <h3>Zoom lenses</h3><p>Estimate the intrinsics at every frame, together with the pose.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 160 90" aria-hidden="true"><path class="am-s" d="M30 26 L66 14 L66 40 Z"/><path class="am-s dash" d="M30 30 C 20 50, 40 70, 70 74 S 120 60, 130 30"/><circle class="c1" cx="118" cy="42" r="10"/><circle class="c2" cx="128" cy="52" r="9"/><circle class="c3" cx="112" cy="56" r="8"/><text x="36" y="88">camera path</text></svg>
-        <h3>Handheld capture</h3><p>Cameras that walk around the scene, not only pan.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 160 90" aria-hidden="true"><path class="am-s" d="M22 22 L36 16 L36 28 Z M22 46 L36 40 L36 52 Z M22 70 L36 64 L36 76 Z"/><path class="mt-s dash" d="M50 30 C 80 6, 110 14, 120 30 M120 62 C 108 80, 78 84, 50 64"/><circle class="c1" cx="126" cy="44" r="12"/><circle class="c2" cx="136" cy="54" r="10"/><circle class="c3" cx="118" cy="56" r="9"/><text x="14" y="88">poses</text><text x="104" y="88">4D Gaussians</text></svg>
-        <h3>Refine poses with the 4D scene</h3><p>Optimise camera poses and the 4D reconstruction jointly.</p>
-      </article>
-    </div>
   </div>
 </section>
 
